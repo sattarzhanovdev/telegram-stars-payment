@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Stars Pay (Vercel)</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body{margin:0;background:#0b0c10;color:#e8ecf1;font:16px/1.4 system-ui,-apple-system,Inter,Roboto}
+    .wrap{max-width:480px;margin:0 auto;padding:24px}
+    .card{background:#151821;border-radius:16px;padding:20px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+    input,button{width:100%;display:block;margin-top:8px}
+    input{padding:12px;border-radius:12px;border:1px solid #2a2f3a;background:#0f1117;color:#e8ecf1}
+    button{padding:12px;border-radius:12px;border:0;background:#4c8bff;color:#fff;cursor:pointer;margin-top:16px}
+    .muted{opacity:.8}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Оплата в ⭐ Stars</h1>
+      <label>Название товара</label>
+      <input id="title" value="Premium доступ" />
+      <label>Сумма в Stars (целое)</label>
+      <input id="stars" type="number" min="1" step="1" value="50" />
+      <button id="pay">Оплатить ⭐</button>
+      <p id="status" class="muted"></p>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    tg?.ready();
+
+    const statusEl = document.getElementById('status');
+    const setStatus = (t)=> statusEl.textContent = t;
+
+    async function onPay(){
+      try{
+        const title = document.getElementById('title').value.trim() || 'Товар';
+        const star_count = parseInt(document.getElementById('stars').value, 10) || 1;
+
+        const res = await fetch('/api/create-stars-invoice', {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({
+            title, star_count,
+            initData: tg?.initData || ''  // Подписывай на бэке!
+          })
+        });
+        const data = await res.json();
+        if(!res.ok) throw new Error(data.error || 'Не удалось создать инвойс');
+
+        const result = await tg.openInvoice(data.invoice_link);
+        setStatus(result === 'paid' ? 'Оплачено ✅' :
+                  result === 'cancelled' ? 'Отменено ❌' : 'Ошибка ⚠️');
+      }catch(e){
+        setStatus('Ошибка: ' + (e.message || e));
+        tg?.showAlert?.('Ошибка: ' + (e.message || e));
+      }
+    }
+
+    document.getElementById('pay').addEventListener('click', onPay);
+  </script>
+</body>
+</html>
